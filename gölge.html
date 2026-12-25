@@ -1,0 +1,65 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proje: Gölge</title>
+<style>
+body{background:#000;color:#0f0;font-family:monospace;padding:10px;margin:0}
+.container{max-width:100%;margin:0 auto;padding-bottom:50px}
+input{width:95%;padding:10px;margin:5px 0;background:#111;border:1px solid #0f0;color:#0f0;font-size:14px}
+button{width:100%;padding:10px;background:#0f0;color:#000;border:none;font-weight:bold;cursor:pointer;font-size:16px}
+#sonuc{margin-top:10px;border-top:1px dashed #0f0;padding-top:5px;font-size:0.9em}
+.log{margin:3px 0}
+.hata{color:red}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>PROJE: GÖLGE</h1>
+<input type="text" id="hedef" placeholder="Hedef: site.com veya email@x.com">
+<input type="password" id="apiKey" placeholder="Shodan API Key">
+<button onclick="baslat()">TARAMAYI BAŞLAT</button>
+<div id="sonuc"></div>
+</div>
+<script>
+async function baslat(){
+const h = document.getElementById('hedef').value;
+const k = document.getElementById('apiKey').value;
+const s = document.getElementById('sonuc');
+s.innerHTML = '<div class="log">Taranıyor...</div>';
+if(!h||!k) return alert('Hedef ve API Key gerekli!');
+try {
+  const r = await fetch(`https://haveibeenpwned.com/api/v3/breachedaccount/${h}`, {
+    headers: { 'hibp-api-key': k, 'User-Agent': 'Mozilla/5.0' }
+  });
+  if(r.status === 200){
+    const d = await r.json();
+    s.innerHTML += `<div class="log hata">⚠️ SIZINTI: ${d.length} kez!</div>`;
+  } else if(r.status === 404) {
+    s.innerHTML += '<div class="log ok">✅ Sızıntı yok.</div>';
+  } else { s.innerHTML += `<div class="log hata">HIBP: ${r.status}</div>`; }
+} catch(e){ s.innerHTML += '<div class="log hata">HIBP Hatası.</div>'; }
+try {
+  s.innerHTML += '<div class="log info">IP bulunuyor...</div>';
+  const r = await fetch(`https://api.shodan.io/shodan/host/dns?keys=${k}&hostnames=${h}`, {
+    headers: { 'User-Agent': 'Mozilla/5.0' }
+  });
+  const d = await r.json();
+  if(d && d.length > 0){
+    const ip = d[0].ip_str;
+    s.innerHTML += `<div class="log ok">✅ IP: ${ip}</div>`;
+    s.innerHTML += '<div class="log info">Açıklar taranıyor...</div>';
+    const p = await fetch(`https://api.shodan.io/shodan/host/${ip}?keys=${k}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    });
+    const pd = await p.json();
+    if(pd.ports) s.innerHTML += `<div class="log ok">Açık Portlar: ${pd.ports.join(', ')}</div>`;
+    if(pd.vulns) s.innerHTML += `<div class="log hata">⚠️ AÇIKLAR: ${pd.vulns.join(', ')}</div>`;
+  } else { s.innerHTML += '<div class="log hata">IP bulunamadı.</div>'; }
+} catch(e){ s.innerHTML += '<div class="log hata">Shodan Hatası.</div>'; }
+}
+</script>
+</body>
+</html>
